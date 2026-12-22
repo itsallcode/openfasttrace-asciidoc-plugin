@@ -8,11 +8,7 @@ import java.util.stream.StreamSupport;
 import org.asciidoctor.Asciidoctor;
 import org.asciidoctor.Options;
 import org.asciidoctor.ast.*;
-import org.itsallcode.openfasttrace.api.core.LocatedSpecificationItemId;
-import org.itsallcode.openfasttrace.api.core.Location;
-import org.itsallcode.openfasttrace.api.core.SourcePosition;
-import org.itsallcode.openfasttrace.api.core.SourceRange;
-import org.itsallcode.openfasttrace.api.core.SpecificationItemId;
+import org.itsallcode.openfasttrace.api.core.*;
 import org.itsallcode.openfasttrace.api.importer.ImportEventListener;
 import org.itsallcode.openfasttrace.api.importer.Importer;
 import org.itsallcode.openfasttrace.api.importer.input.InputFile;
@@ -307,21 +303,23 @@ class AsciiDocImporter implements Importer
     }
 
     // [impl->dsn~adoc-specification-item-markup~1]
-    private Document parseAsciiDoc()
+    @Override
+    public void runImport()
     {
         final Options options = Options.builder().sourcemap(true).build();
         try (Asciidoctor asciidoctor = Asciidoctor.Factory.create())
         {
+            final Document document;
             if (this.file != null)
             {
                 LOG.fine(() -> "AsciiDoc Importer is reading specification items from AsciiDoc file: %s"
                         .formatted(this.file.toPath()));
-                return asciidoctor.loadFile(this.file.toPath().toFile(), options);
+                document = asciidoctor.loadFile(this.file.toPath().toFile(), options);
             }
             else if (this.content != null)
             {
                 LOG.fine("AsciiDoc Importer is reading specification items from AsciiDoc document");
-                return asciidoctor.load(content, options);
+                document = asciidoctor.load(content, options);
             }
             else
             {
@@ -329,14 +327,10 @@ class AsciiDocImporter implements Importer
                 // file or document being provided
                 throw new IllegalStateException("either input file or document must be provided");
             }
+            // process the AsciiDoc document within the try/catch block to
+            // prevent premature closing of JRuby runtime, before we have
+            // retrieved all relevant information from the document
+            processDocument(document);
         }
-    }
-
-    // [impl->dsn~adoc-specification-item-markup~1]
-    @Override
-    public void runImport()
-    {
-        final Document document = parseAsciiDoc();
-        processDocument(document);
     }
 }
